@@ -3,10 +3,23 @@ from xml.etree import ElementTree as ET
 
 import pandas as pd
 
-from bom_xml import engineering_tree_xml, historical_candidate_xml, historical_reference_xml, technical_preview_xml
+from bom_xml import engineering_tree_xml, engineering_tree_table, historical_candidate_xml, historical_reference_xml, technical_preview_xml
 
 
 class BOMXMLTest(unittest.TestCase):
+    def test_level_table_preserves_repeated_items_under_distinct_parents(self):
+        rows = pd.DataFrame([
+            {'Level': '0', 'Item Code': 'M'},
+            {'Level': '1', 'Father Code': 'M', 'Item Code': 'A'},
+            {'Level': '2', 'Father Code': 'A', 'Item Code': 'X', 'Quantity': 2},
+            {'Level': '1', 'Father Code': 'M', 'Item Code': 'B'},
+            {'Level': '2', 'Father Code': 'B', 'Item Code': 'X', 'Quantity': 3},
+        ])
+        table = engineering_tree_table(engineering_tree_xml(rows, ['M']))
+        self.assertEqual(table['Level'].tolist(), [0, 1, 2, 1, 2])
+        self.assertEqual(table.loc[table['Item code'] == 'X', 'Path'].tolist(), ['M / A / X', 'M / B / X'])
+        self.assertEqual(table.loc[table['Item code'] == 'X', 'Source quantity'].tolist(), ['2.0', '3.0'])
+
     def test_technical_sources_preserve_signed_quantities_and_parent(self):
         summary = pd.DataFrame([{'Item code': 'A', 'Net quantity': '0', 'Review': 'verify'}])
         contributions = pd.DataFrame([

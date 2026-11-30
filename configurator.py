@@ -10,7 +10,8 @@ import pandas as pd
 import streamlit as st
 from pypdf import PdfReader
 from checklist_codes import extract_codes, extract_visual_codes, extract_rev08_form_values, extract_rev08_connection
-from bom_xml import engineering_tree_xml, historical_candidate_xml, technical_preview_xml, historical_reference_xml
+from bom_xml import engineering_tree_xml, engineering_tree_table, historical_candidate_xml, technical_preview_xml, historical_reference_xml
+from bom_excel import add_level_sheet, level_workbook
 import importlib
 import dashboard_tree
 
@@ -318,6 +319,11 @@ with dashboard_slot:
             if source_summary['parent_mismatches']:
                 st.warning(f"{source_summary['parent_mismatches']} source position(s) have a missing or inconsistent parent code. Review the flagged branches; the tree follows source ordering and levels.")
             st.download_button('Download selected source BOM hierarchy (XML)', source_tree_xml, file_name='BP100_HE_source_BOM_tree_DRAFT.xml', mime='application/xml')
+            level_table = engineering_tree_table(source_tree_xml)
+            st.dataframe(level_table, hide_index=True, use_container_width=True)
+            st.download_button('Download source BOM levels (CSV)', level_table.to_csv(index=False).encode('utf-8-sig'), file_name='BP100_HE_source_BOM_levels_DRAFT.csv', mime='text/csv')
+            st.download_button('Download source BOM levels (Excel)', level_workbook(level_table), file_name='BP100_HE_source_BOM_levels_DRAFT.xlsx', mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            st.caption('Source hierarchy only: selected options are not automatically incorporated; this is not the generated order BOM.')
             st.caption('Expand the tree below to inspect each father, child, source quantity and available sublevels. Quantities and applicability are unverified.')
         except ValueError as exc:
             source_tree_error = str(exc)
@@ -481,6 +487,11 @@ with st.expander('Review required BP 100 HE details and technical BOM combinatio
                 try:
                     tree_xml = engineering_tree_xml(data['technical'], [machine_root, *option_roots])
                     st.download_button('Download engineering BOM source tree (XML)', tree_xml, file_name='BP100_HE_engineering_BOM_tree_DRAFT.xml', mime='application/xml', help='Source BOMs including nested levels. Source quantities, parent links and validity are not validated or consolidated.')
+                    level_table = engineering_tree_table(tree_xml)
+                    st.dataframe(level_table, hide_index=True, use_container_width=True)
+                    st.download_button('Download selected source BOM levels (CSV)', level_table.to_csv(index=False).encode('utf-8-sig'), file_name='BP100_HE_selected_source_BOM_levels_DRAFT.csv', mime='text/csv')
+                    st.download_button('Download selected source BOM levels (Excel)', level_workbook(level_table), file_name='BP100_HE_selected_source_BOM_levels_DRAFT.xlsx', mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+                    st.caption('Separate source hierarchies for the selected machine and options; they are not merged into a validated order BOM.')
                 except ValueError as exc:
                     st.warning('Engineering BOM source tree could not be exported: ' + str(exc))
             except ValueError as exc:
@@ -681,12 +692,16 @@ with tabs[1]:
 with tabs[2]:
     for title,df in [('Production orders',links),('Commercial codes on this sheet',association),('Technical configurations',config),('Production notes',notes)]:
         st.markdown('**'+title+'**'); st.dataframe(df,hide_index=True,use_container_width=True)
+reference_level_table = None
 with tabs[3]:
     if technical.empty: st.warning('No engineering BOM root found for this machine.')
     st.dataframe(technical,hide_index=True,use_container_width=True); st.caption('Includes source validity dates and the production BOM flag; dates are not filtered.')
     if roots:
         try:
             reference_tree_xml = engineering_tree_xml(tech, [machine])
+            reference_level_table = engineering_tree_table(reference_tree_xml)
+            st.markdown('**Historical engineering BOM levels**')
+            st.dataframe(reference_level_table, hide_index=True, use_container_width=True)
             st.download_button('Download historical engineering BOM tree (XML)', reference_tree_xml, file_name='BP100_HE_historical_engineering_tree_DRAFT.xml', mime='application/xml')
         except ValueError as exc:
             st.warning('Engineering BOM source tree could not be exported: ' + str(exc))
@@ -703,6 +718,11 @@ output=BytesIO()
 with pd.ExcelWriter(output,engine='openpyxl') as writer:
     pd.DataFrame([{'Status': 'NOT APPROVED - HISTORICAL REFERENCE ONLY', 'Warning': 'May contain missing, extra or incorrect components and quantities for the current order. Engineering review required.', 'Requested codes absent': ', '.join(missing_reference), 'Additional historical codes': ', '.join(extra_reference), 'Missing production BOM orders': ', '.join(missing_orders)}]).to_excel(writer, sheet_name='READ FIRST - BOM ALERT', index=False)
     for name,df in {'BOM':bom,'Routing':routing,'Orders':links,'Commercial codes':association,'Configuration':config,'Notes':notes,'Engineering BOM':technical,'Diagnostics':diagnostics}.items(): df.to_excel(writer,sheet_name=name,index=False)
+    if reference_level_table is not None:
+        add_level_sheet(writer.book, reference_level_table)
+    else:
+        pd.DataFrame([{'Status': 'Source hierarchy unavailable: no valid engineering BOM tree could be built.'}]).to_excel(writer, sheet_name='BOM levels', index=False)
+        writer.book.move_sheet(writer.book['BOM levels'], offset=-(len(writer.book.sheetnames)-1))
 st.download_button('Download reference workbook',output.getvalue(),file_name='BP100_HE_'+sheet.replace('/','-')+'.xlsx',mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 st.download_button('Download historical reference BOM (XML)', historical_reference_xml(sheet, bom, missing_orders), file_name='BP100_HE_reference_BOM_DRAFT.xml', mime='application/xml', help='Recorded components grouped by historical production order; not the current order BOM.')
 

@@ -153,3 +153,29 @@ def engineering_tree_xml(frame, root_codes):
             stack = {depth: item for depth, item in stack.items() if depth < level}
             stack[level] = (node, item_code)
     return _xml(root)
+
+
+def engineering_tree_table(source_xml):
+    """Flatten source trees for review without merging repeated occurrences."""
+    root = ET.fromstring(source_xml)
+    rows = []
+    def visit(node, source, parent, path):
+        code = node.findtext('ItemCode') or ''
+        current_path = path + [code]
+        rows.append({'Source BOM': source, 'Level': int(node.get('level')), 'Parent item': parent,
+                     'Item code': code, 'Description': node.findtext('Description') or '',
+                     'Source quantity': node.findtext('Quantity') or '',
+                     'Source parent': node.findtext('SourceParentCode') or '',
+                     'Parent check': node.get('parentCheck'), 'Path': ' / '.join(current_path),
+                     'Sequence': node.findtext('Sequence') or '',
+                     'Valid from': node.findtext('ValidFrom') or '', 'Valid to': node.findtext('ValidTo') or '',
+                     'Production BOM flag': node.findtext('ProductionBOMFlag') or ''})
+        for child in node.findall('Component'):
+            visit(child, source, code, current_path)
+    for source in root.findall('./SourceBOMs/SourceBOM'):
+        code = source.get('code') or ''
+        rows.append({'Source BOM': code, 'Level': 0, 'Parent item': '', 'Item code': code,
+                     'Description': source.findtext('Description') or '', 'Path': code})
+        for child in source.findall('Component'):
+            visit(child, code, code, [code])
+    return pd.DataFrame(rows)
