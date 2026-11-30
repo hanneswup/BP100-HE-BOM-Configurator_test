@@ -14,6 +14,8 @@ import importlib
 import bom_xml
 bom_xml = importlib.reload(bom_xml)
 from bom_xml import engineering_tree_xml, engineering_tree_table, historical_candidate_xml, technical_preview_xml, historical_reference_xml
+import bom_excel
+bom_excel = importlib.reload(bom_excel)
 from bom_excel import add_level_sheet, level_workbook
 import dashboard_tree
 
@@ -322,7 +324,8 @@ with dashboard_slot:
                 st.warning(f"{source_summary['parent_mismatches']} source position(s) have a missing or inconsistent parent code. Review the flagged branches; the tree follows source ordering and levels.")
             st.download_button('Download selected source BOM hierarchy (XML)', source_tree_xml, file_name='BP100_HE_source_BOM_tree_DRAFT.xml', mime='application/xml')
             level_table = engineering_tree_table(source_tree_xml)
-            st.dataframe(level_table, hide_index=True, use_container_width=True)
+            with st.expander('Show detailed source BOM table'):
+                st.dataframe(level_table, hide_index=True, use_container_width=True)
             st.download_button('Download source BOM levels (CSV)', level_table.to_csv(index=False).encode('utf-8-sig'), file_name='BP100_HE_source_BOM_levels_DRAFT.csv', mime='text/csv')
             st.download_button('Download source BOM levels (Excel)', level_workbook(level_table), file_name='BP100_HE_source_BOM_levels_DRAFT.xlsx', mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
             st.caption('Source hierarchy only: selected options are not automatically incorporated; this is not the generated order BOM.')
@@ -490,7 +493,8 @@ with st.expander('Review required BP 100 HE details and technical BOM combinatio
                     tree_xml = engineering_tree_xml(data['technical'], [machine_root, *option_roots])
                     st.download_button('Download engineering BOM source tree (XML)', tree_xml, file_name='BP100_HE_engineering_BOM_tree_DRAFT.xml', mime='application/xml', help='Source BOMs including nested levels. Source quantities, parent links and validity are not validated or consolidated.')
                     level_table = engineering_tree_table(tree_xml)
-                    st.dataframe(level_table, hide_index=True, use_container_width=True)
+                    with st.expander('Show detailed selected source BOM table'):
+                        st.dataframe(level_table, hide_index=True, use_container_width=True)
                     st.download_button('Download selected source BOM levels (CSV)', level_table.to_csv(index=False).encode('utf-8-sig'), file_name='BP100_HE_selected_source_BOM_levels_DRAFT.csv', mime='text/csv')
                     st.download_button('Download selected source BOM levels (Excel)', level_workbook(level_table), file_name='BP100_HE_selected_source_BOM_levels_DRAFT.xlsx', mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
                     st.caption('Separate source hierarchies for the selected machine and options; they are not merged into a validated order BOM.')
@@ -703,7 +707,8 @@ with tabs[3]:
             reference_tree_xml = engineering_tree_xml(tech, [machine])
             reference_level_table = engineering_tree_table(reference_tree_xml)
             st.markdown('**Historical engineering BOM levels**')
-            st.dataframe(reference_level_table, hide_index=True, use_container_width=True)
+            with st.expander('Show detailed historical BOM table'):
+                st.dataframe(reference_level_table, hide_index=True, use_container_width=True)
             st.download_button('Download historical engineering BOM tree (XML)', reference_tree_xml, file_name='BP100_HE_historical_engineering_tree_DRAFT.xml', mime='application/xml')
         except ValueError as exc:
             st.warning('Engineering BOM source tree could not be exported: ' + str(exc))

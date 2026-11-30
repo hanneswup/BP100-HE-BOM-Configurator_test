@@ -22,8 +22,11 @@ class BOMExcelTest(unittest.TestCase):
         self.assertEqual(sheet.title, 'BOM levels')
         self.assertIn('DRAFT', sheet['A1'].value)
         self.assertEqual([sheet.cell(i, 1).value for i in range(3, 8)], [0, 1, 2, 1, 2])
-        self.assertEqual((sheet['D5'].value, sheet['D7'].value), ('A', 'B'))
+        self.assertEqual((workbook['BOM details']['D4'].value, workbook['BOM details']['D6'].value), ('A', 'B'))
         self.assertEqual(sheet['B5'].alignment.indent, 2)
+        self.assertEqual(sheet.row_dimensions[5].outlineLevel, 2)
+        self.assertFalse(sheet.row_dimensions[5].hidden)
+        self.assertFalse(sheet.sheet_properties.outlinePr.summaryBelow)
 
 
 if __name__ == '__main__':

@@ -35,7 +35,7 @@ def _source_component(node):
             + _leaf('Valid from (not checked)', node.findtext('ValidFrom') or 'Not available')
             + _leaf('Valid to (not checked)', node.findtext('ValidTo') or 'Not available'))
     if children:
-        body += _branch('Children / subcomponents (' + str(len(children)) + ')', ''.join(_source_component(child) for child in children), opened=True)
+        body += _branch('Children / subcomponents (' + str(len(children)) + ')', ''.join(_source_component(child) for child in children))
     return _branch(label, body)
 
 
