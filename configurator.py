@@ -10,9 +10,11 @@ import pandas as pd
 import streamlit as st
 from pypdf import PdfReader
 from checklist_codes import extract_codes, extract_visual_codes, extract_rev08_form_values, extract_rev08_connection
+import importlib
+import bom_xml
+bom_xml = importlib.reload(bom_xml)
 from bom_xml import engineering_tree_xml, engineering_tree_table, historical_candidate_xml, technical_preview_xml, historical_reference_xml
 from bom_excel import add_level_sheet, level_workbook
-import importlib
 import dashboard_tree
 
 # Streamlit reruns the main script after deployments but may retain imported
